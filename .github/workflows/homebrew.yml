@@ -33,7 +33,11 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
           curl --fail --location --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o "$RUNNER_TEMP/source.tar.gz"
-          python3 packaging/homebrew/update-formula.py Formula/iu7fmt.rb "$RUNNER_TEMP/source.tar.gz" "$TAG"
+          gh release download "$TAG" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP"
+          gh release download "$TAG" --pattern "iu7fmt-${TAG#v}-macos-x86_64.pkg" --dir "$RUNNER_TEMP"
+          expected=$(awk -v file="iu7fmt-${TAG#v}-macos-x86_64.pkg" '$2 == file { print $1 }' "$RUNNER_TEMP/SHA256SUMS.txt")
+          test "$(sha256sum "$RUNNER_TEMP/iu7fmt-${TAG#v}-macos-x86_64.pkg" | cut -d" " -f1)" = "$expected"
+          python3 packaging/homebrew/update-formula.py Formula/iu7fmt.rb "$RUNNER_TEMP/source.tar.gz" "$TAG" "$expected"
       - uses: actions/upload-artifact@v4
         with:
           name: homebrew-formula
@@ -50,6 +54,7 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_AUTOREMOVE: "1"
       FORMULA: yun04kagasai/iu7fmt/iu7fmt
       TAG: ${{ inputs.tag }}
     steps:
@@ -69,11 +74,15 @@ jobs:
         run: |
           mkdir bottles
           cd bottles
-          brew bottle --json --root-url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" "$FORMULA"
-          files=( *.bottle.tar.gz )
+          brew bottle --json --no-rebuild --root-url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" "$FORMULA"
+          files=( *.bottle*.tar.gz )
           test "${#files[@]}" = 1
+          brew bottle --merge --write --no-commit *.bottle.json
           brew uninstall "$FORMULA"
-          brew install "$(pwd)/${files[0]}"
+          cache=$(brew --cache --force-bottle "$FORMULA")
+          mkdir -p "$(dirname "$cache")"
+          cp "${files[0]}" "$cache"
+          brew install --force-bottle "$FORMULA"
           brew test "$FORMULA"
           test "$(iu7fmt --version)" = "iu7fmt ${TAG#v}"
       - uses: actions/upload-artifact@v4
@@ -121,7 +130,7 @@ jobs:
         run: |
           # Homebrew downloads non-OCI bottles with a single hyphen in the filename.
           mkdir upload
-          for file in bottles/*.bottle.tar.gz; do
+          for file in bottles/*.bottle*.tar.gz; do
             name="${file##*/}"
             cp "$file" "upload/${name/--/-}"
           done
