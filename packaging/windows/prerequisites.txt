@@ -1,0 +1,44 @@
+IU7fmt — Windows prerequisites
+
+This installer installs the IU7fmt command-line utility, documentation, and
+the local CodeChecker setup helper. It does not install or download external
+programs, and it does not redistribute the original BMSTU CodeChecker.
+
+1. Install LLVM (clang.exe and clang-format.exe; LLVM 19+ recommended) and
+   ensure that its bin directory is on PATH. An example Windows command is:
+       winget install --id LLVM.LLVM --exact
+   Review the installation prompt before proceeding.
+
+2. Obtain the original CodeChecker-master.zip from the BMSTU repository if you
+   have permission to access it. IU7fmt needs the reference checker executable,
+   Rules.txt and standard-header stubs. The Python helper included with IU7fmt
+   builds them from YOUR archive; it requires Python 3 and a working C++
+   compiler (MSVC developer prompt or clang++/g++ with a suitable environment).
+
+   From a PowerShell/Developer PowerShell:
+       py -3 "$env:LOCALAPPDATA\Programs\IU7fmt\setup-checker.py" "C:\path\to\CodeChecker-master.zip"
+
+   If you already built CodeChecker, you can instead point IU7fmt at its root:
+       $env:IU7_CODECHECKER_ROOT = "C:\path\to\CodeChecker-master"
+
+   That root must contain:
+       CodeChecker\CodeChecker.exe
+       CodeChecker\Rules.txt
+       std_headers\
+
+   On subsequent sessions the helper's standard per-user CodeChecker location
+   is discovered by IU7fmt automatically.
+
+3. Open a NEW terminal after installing the CLI and LLVM. Then:
+       iu7fmt --version
+       iu7fmt doctor
+       iu7fmt check main.c
+       iu7fmt diff main.c
+       iu7fmt fix --backup main.c
+
+If you opted out of adding IU7fmt to PATH, use the Start menu "IU7fmt command
+prompt" or call the installed .exe by its full path.
+
+This community project does not impersonate the official BMSTU grader.
+Uninstalling IU7fmt does not remove externally installed LLVM, the user-owned
+CodeChecker archive, or the user's source files.

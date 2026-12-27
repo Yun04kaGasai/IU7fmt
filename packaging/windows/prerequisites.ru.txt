@@ -1,0 +1,44 @@
+﻿IU7fmt — требования перед первым запуском
+
+Установщик устанавливает консольную утилиту IU7fmt, документацию и
+скрипт локальной подготовки CodeChecker. Он не скачивает и не устанавливает
+сторонние программы и не включает оригинальный CodeChecker МГТУ.
+
+1. Установите LLVM версии 19 или новее (clang.exe, clang-format.exe);
+   добавьте каталог bin LLVM в PATH. Например:
+       winget install --id LLVM.LLVM --exact
+   Подтвердите установку после ознакомления с её параметрами.
+
+2. Скачайте оригинальный CodeChecker-master.zip из репозитория МГТУ,
+   если у вас есть доступ. IU7fmt требуется исполняемый CodeChecker,
+   Rules.txt и заголовки std_headers. Включённый Python-скрипт собирает
+   их из ВАШЕГО архива. Нужен Python 3 и работающий C++-компилятор
+   (MSVC Developer PowerShell либо clang++/g++ с подходящим окружением).
+
+   В PowerShell/Developer PowerShell:
+       py -3 "$env:LOCALAPPDATA\Programs\IU7fmt\setup-checker.py" "C:\путь\CodeChecker-master.zip"
+
+   Если CodeChecker уже собран, можно указать его корень:
+       $env:IU7_CODECHECKER_ROOT = "C:\путь\CodeChecker-master"
+
+   Корень должен содержать:
+       CodeChecker\CodeChecker.exe
+       CodeChecker\Rules.txt
+       std_headers\
+
+   Стандартный каталог CodeChecker, создаваемый скриптом, на следующих
+   запусках определяется IU7fmt автоматически.
+
+3. Откройте НОВЫЙ терминал после установки IU7fmt и LLVM. Затем:
+       iu7fmt --version
+       iu7fmt doctor
+       iu7fmt check main.c
+       iu7fmt diff main.c
+       iu7fmt fix --backup main.c
+
+Если вы отключили добавление в PATH, используйте командную строку IU7fmt
+из меню «Пуск» либо полный путь к установленному .exe.
+
+IU7fmt — студенческий проект, не официальный сервис проверки МГТУ.
+Удаление IU7fmt не затрагивает внешнюю установку LLVM, ваш архив
+CodeChecker или ваши исходные файлы.

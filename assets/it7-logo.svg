@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Unofficial adaptation of the ИУ7 department vector wordmark; У replaced with Т.
+     Source: https://iu7.bmstu.ru/wp-content/uploads/2021/12/iu7_logo.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="319" height="159" viewBox="0 0 319 159" role="img" aria-labelledby="title">
+  <title id="title">ИТ7 — unofficial adapted department wordmark</title>
+  <rect x="0" y="0" width="319" height="159" rx="8" fill="#002854"/>
+  <path fill="white" fill-rule="evenodd" clip-rule="evenodd" d="M22.5557 26H54.3333V75.7007L90.1495 26H302.889V46.5437L266.924 130.199H232.17L265.115 54.4234H248.156V69.6318H218.609V54.4234H184.205V130.199H152.527V54.4234H118.123V130.199H86.4768V80.6022L50.6571 130.199H22.5557V26Z M91.7996 64.0916V124.792H112.8V31.4068H92.8496L49.0105 92.2406V31.4068H27.8784V124.792H47.9604L91.7996 64.0916Z M123.446 31.4068H213.286V49.0166H178.882V124.792H157.850V49.0166H123.446V31.4068Z M223.932 64.225H242.833V49.0166H273.284L240.339 124.792H263.44L297.566 45.4146V31.4068H223.932V64.225Z"/>
+</svg>

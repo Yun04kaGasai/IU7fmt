@@ -1,0 +1,154 @@
+name: Native packages
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+      - name: Version (tag must match Cargo.toml)
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build and test static Rust binary
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable ${{ matrix.target }}
+          cargo +stable test --locked --target ${{ matrix.target }}
+          cargo +stable build --locked --release --target ${{ matrix.target }}
+          target/${{ matrix.target }}/release/iu7fmt --version
+      - name: Build native Linux packages
+        run: |
+          GOBIN="$RUNNER_TEMP/nfpm-bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+          NFPM="$RUNNER_TEMP/nfpm-bin/nfpm" packaging/linux/build.sh target/${{ matrix.target }}/release/iu7fmt "$VERSION" "${{ matrix.arch }}" dist
+          dpkg-deb --info dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x86_64
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version (tag must match Cargo.toml)
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build and test
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable ${{ matrix.target }}
+          cargo +stable test --locked --target ${{ matrix.target }}
+          cargo +stable build --locked --release --target ${{ matrix.target }}
+          target/${{ matrix.target }}/release/iu7fmt --version
+      - name: Create native macOS installer
+        run: |
+          packaging/macos/build.sh target/${{ matrix.target }}/release/iu7fmt "$VERSION" "${{ matrix.arch }}" dist
+          pkgutil --payload-files dist/*.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/*.pkg
+          if-no-files-found: error
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version (tag must match Cargo.toml)
+        shell: pwsh
+        run: |
+          $version = (python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])').Trim()
+          if ($env:GITHUB_REF.StartsWith('refs/tags/') -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and Cargo.toml version differ' }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build and test
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable ${{ matrix.target }}
+          if ('${{ matrix.arch }}' -eq 'x64') { cargo +stable test --locked --target ${{ matrix.target }} }
+          cargo +stable build --locked --release --target ${{ matrix.target }}
+      - name: Install pinned Inno Setup compiler
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') { throw 'Inno Setup SHA256 mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'inno-6.7.4'
+          $p = Start-Process $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER',"/DIR=`"$dir`"") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed: $($p.ExitCode)" }
+          "ISCC_PATH=$(Join-Path $dir 'ISCC.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build Setup.exe
+        shell: pwsh
+        run: |
+          ./packaging/windows/build.ps1 -Version $env:VERSION -BinaryPath target/${{ matrix.target }}/release/iu7fmt.exe -OutputDir dist -Architecture ${{ matrix.arch }} -IsccPath $env:ISCC_PATH
+      - name: Install, reinstall and uninstall smoke test
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: ./packaging/windows/smoke.ps1 -InstallerPath "dist/iu7fmt-${env:VERSION}-windows-x64-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*-setup.exe
+          if-no-files-found: error
+  publish:
+    needs: [linux, macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "IU7fmt $GITHUB_REF_NAME" --generate-notes ./*
