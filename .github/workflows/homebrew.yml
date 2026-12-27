@@ -1,0 +1,137 @@
+name: Homebrew packages
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag
+        required: true
+        default: v0.1.0
+        type: string
+concurrency:
+  group: iu7fmt-homebrew
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Pin formula to latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          curl --fail --location --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o "$RUNNER_TEMP/source.tar.gz"
+          python3 packaging/homebrew/update-formula.py Formula/iu7fmt.rb "$RUNNER_TEMP/source.tar.gz" "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebrew-formula
+          path: Formula/iu7fmt.rb
+          if-no-files-found: error
+  bottle:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      FORMULA: yun04kagasai/iu7fmt/iu7fmt
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: homebrew-formula
+          path: formula
+      - name: Install using the project tap and test
+        run: |
+          brew tap yun04kagasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
+          cp formula/iu7fmt.rb "$(brew --repo yun04kagasai/iu7fmt)/Formula/iu7fmt.rb"
+          brew install --build-bottle "$FORMULA"
+          brew test "$FORMULA"
+          test "$(iu7fmt --version)" = "iu7fmt ${TAG#v}"
+      - name: Build and verify local bottle
+        shell: bash
+        run: |
+          mkdir bottles
+          cd bottles
+          brew bottle --json --root-url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" "$FORMULA"
+          files=( *.bottle.tar.gz )
+          test "${#files[@]}" = 1
+          brew uninstall "$FORMULA"
+          brew install "$(pwd)/${files[0]}"
+          brew test "$FORMULA"
+          test "$(iu7fmt --version)" = "iu7fmt ${TAG#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebrew-bottle-${{ matrix.runner }}
+          path: bottles/*
+          if-no-files-found: error
+  publish:
+    needs: [prepare, bottle]
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: homebrew-formula
+          path: formula
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: homebrew-bottle-*
+          path: bottles
+          merge-multiple: true
+      - name: Merge tested bottle metadata
+        shell: bash
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          brew tap yun04kagasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
+          if brew help trust >/dev/null 2>&1; then brew trust --formula yun04kagasai/iu7fmt/iu7fmt; fi
+          tap="$(brew --repo yun04kagasai/iu7fmt)"
+          cp formula/iu7fmt.rb "$tap/Formula/iu7fmt.rb"
+          brew bottle --merge --write --no-commit bottles/*.bottle.json
+          cp "$tap/Formula/iu7fmt.rb" Formula/iu7fmt.rb
+          ruby -c Formula/iu7fmt.rb
+          grep -q "arm64_sequoia:" Formula/iu7fmt.rb
+          grep -Eq "[,[:space:]]sequoia:" Formula/iu7fmt.rb
+      - name: Publish bottles and update formula
+        shell: bash
+        run: |
+          # Homebrew downloads non-OCI bottles with a single hyphen in the filename.
+          mkdir upload
+          for file in bottles/*.bottle.tar.gz; do
+            name="${file##*/}"
+            cp "$file" "upload/${name/--/-}"
+          done
+          (cd upload && shasum -a 256 -- *.tar.gz > Homebrew-SHA256SUMS.txt)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          gh release upload "$TAG" upload/*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/iu7fmt.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Homebrew formula for $TAG"
+            git push origin HEAD:main
+          fi

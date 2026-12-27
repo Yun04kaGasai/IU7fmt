@@ -69,6 +69,20 @@ int sum(int a, int b)
 
 Linux-бинарники статически скомпонованы с musl, но для работы нужны LLVM/Clang, clang-format 19+ и локальная копия CodeChecker. Нативные Linux-пакеты объявляют зависимости; доступность подходящих версий LLVM зависит от дистрибутива. Пакеты пока не подписаны, macOS PKG не нотарифицирован, Windows Setup не подписан Authenticode. Проверяй опубликованный `SHA256SUMS.txt`.
 
+### Homebrew (macOS)
+
+```sh
+brew tap Yun04kaGasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
+brew install Yun04kaGasai/iu7fmt/iu7fmt
+```
+
+Обновление: `brew update && brew upgrade iu7fmt`. Формула находится в этом же репозитории. LLVM установится автоматически; при отсутствии bottle для твоей версии macOS Homebrew соберёт программу из исходников. CodeChecker подключается отдельно:
+
+```sh
+python3 "$(brew --prefix iu7fmt)/share/iu7fmt/setup-checker.py" /путь/к/CodeChecker-master.zip
+iu7fmt doctor
+```
+
 ### Первый запуск
 
 Оригинальный CodeChecker не распространяется вместе с IU7fmt: в предоставленном архиве не было явной лицензии на его распространение. Получи архив самостоятельно на [GitLab кафедры](https://git.iu7.bmstu.ru/IU7-Projects/CodeChecker), затем подготовь его локально. Нужны Python 3 и C++ компилятор; исходный архив не меняется.

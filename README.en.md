@@ -62,6 +62,20 @@ Choose a native package from [Releases](https://github.com/Yun04kaGasai/IU7fmt/r
 
 Install using apt, dnf/zypper, pacman, apk, macOS Installer or Windows Setup as appropriate. Linux packages use static musl binaries and declare native dependencies. LLVM availability depends on distro releases. These packages are currently unsigned; macOS packages are not notarized. Verify the release SHA-256 checksums before installing.
 
+### Homebrew (macOS)
+
+```sh
+brew tap Yun04kaGasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
+brew install Yun04kaGasai/iu7fmt/iu7fmt
+```
+
+Update with `brew update && brew upgrade iu7fmt`. The formula lives in this repository. LLVM is installed automatically; unsupported bottle targets build from source. Set up your own CodeChecker archive separately:
+
+```sh
+python3 "$(brew --prefix iu7fmt)/share/iu7fmt/setup-checker.py" /path/to/CodeChecker-master.zip
+iu7fmt doctor
+```
+
 ### First run
 
 Install LLVM/clang-format 19+ and build the original CodeChecker locally. It is not redistributed because explicit redistribution permission was not provided with the archive. Obtain the source ZIP from [the department GitLab](https://git.iu7.bmstu.ru/IU7-Projects/CodeChecker) using your own access.

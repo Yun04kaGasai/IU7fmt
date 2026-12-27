@@ -64,6 +64,20 @@ int sum(int a, int b)
 
 使用对应的软件包管理器、macOS Installer 或 Windows 安装程序。Linux 二进制文件与 musl 静态链接，安装包声明原生依赖。LLVM 版本的可用性取决于发行版。当前安装包未签名，macOS 安装包未公证；安装前请核对 SHA-256 校验值。
 
+### Homebrew (macOS)
+
+```sh
+brew tap Yun04kaGasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
+brew install Yun04kaGasai/iu7fmt/iu7fmt
+```
+
+使用 `brew update && brew upgrade iu7fmt` 更新。配方位于本仓库。LLVM 自动安装；如果没有适用的 bottle，Homebrew 将从源代码构建。请单独配置您自行获取的 CodeChecker 压缩包：
+
+```sh
+python3 "$(brew --prefix iu7fmt)/share/iu7fmt/setup-checker.py" /path/to/CodeChecker-master.zip
+iu7fmt doctor
+```
+
 ### 首次运行
 
 需要 LLVM/clang-format 19+，以及本地构建的原版 CodeChecker。由于用户提供的归档没有明确的再分发许可，IU7fmt 不再分发该工具。请使用自己的访问权限，从[系 GitLab](https://git.iu7.bmstu.ru/IU7-Projects/CodeChecker) 获取源代码 ZIP，并安装 Python 3 和 C++ 编译器。
