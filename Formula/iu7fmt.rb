@@ -5,6 +5,12 @@ class Iu7fmt < Formula
   sha256 "ba00373e2e27ccb0bdc80cc972c2c6ae3c80be15d6aa32b800a594dc3c922f5b"
   license "GPL-3.0-only"
 
+  bottle do
+    root_url "https://github.com/Yun04kaGasai/IU7fmt/releases/download/v0.1.0"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "72da9af52ff989179bdda1907b9c2cf98c9100788217c9216a98b02767706e92"
+    sha256 cellar: :any_skip_relocation, sequoia:       "8645940159de3beb5f622fdc50cb5293bc86690e3d905929c370fbe2df4159ea"
+  end
+
   depends_on :macos
 
   on_arm do
