@@ -76,7 +76,7 @@ brew tap Yun04kaGasai/iu7fmt https://github.com/Yun04kaGasai/IU7fmt.git
 brew install Yun04kaGasai/iu7fmt/iu7fmt
 ```
 
-Обновление: `brew update && brew upgrade iu7fmt`. Формула находится в этом же репозитории. На Apple Silicon LLVM и Python установятся автоматически. На Intel (Homebrew Tier 3) используется готовый проверенный бинарник, а LLVM 19+ и Python 3 нужно установить отдельно. CodeChecker подключается отдельно:
+Обновление: `brew update && brew upgrade Yun04kaGasai/iu7fmt/iu7fmt`. Формула находится в этом же репозитории. На Apple Silicon LLVM и Python установятся автоматически. На Intel (Homebrew Tier 3) используется готовый проверенный бинарник, а LLVM 19+ и Python 3 нужно установить отдельно. CodeChecker подключается отдельно:
 
 ```sh
 python3 "$(brew --prefix iu7fmt)/share/iu7fmt/setup-checker.py" /путь/к/CodeChecker-master.zip

@@ -79,6 +79,7 @@ jobs:
           test "${#files[@]}" = 1
           brew bottle --merge --write --no-commit *.bottle.json
           brew uninstall "$FORMULA"
+          if brew help trust >/dev/null 2>&1; then brew trust --formula "$FORMULA"; fi
           cache=$(brew --cache --force-bottle "$FORMULA")
           mkdir -p "$(dirname "$cache")"
           cp "${files[0]}" "$cache"
